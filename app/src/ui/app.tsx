@@ -374,7 +374,7 @@ export class App extends React.Component<IAppProps, IAppState> {
   private onOpenAccessibilitySettings = () => {
     this.props.dispatcher.showPopup({
       type: PopupType.Preferences,
-      initialSelectedTab: PreferencesTab.Accessibility,
+      initialSelectedTab: PreferencesTab.Appearance,
     })
   }
 
@@ -2723,7 +2723,7 @@ export class App extends React.Component<IAppProps, IAppState> {
   private onShowIntegrationsPreferences = () => {
     this.props.dispatcher.showPopup({
       type: PopupType.Preferences,
-      initialSelectedTab: PreferencesTab.Integrations,
+      initialSelectedTab: PreferencesTab.Git,
     })
   }
 

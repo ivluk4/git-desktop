@@ -25,7 +25,6 @@ import { ApplicationTheme } from '../lib/application-theme'
 import { TitleBarStyle } from '../lib/title-bar-style'
 import { SeasonalSnowMode } from '../../lib/app-state'
 import { OkCancelButtonGroup } from '../dialog/ok-cancel-button-group'
-import { Integrations } from './integrations'
 import {
   UncommittedChangesStrategy,
   defaultUncommittedChangesStrategy,
@@ -43,8 +42,6 @@ import {
 } from '../../lib/helpers/default-branch'
 import { Prompts } from './prompts'
 import { Repository } from '../../models/repository'
-import { Notifications } from './notifications'
-import { Accessibility } from './accessibility'
 import {
   ICustomIntegration,
   TargetPathArgument,
@@ -297,13 +294,9 @@ export class Preferences extends React.Component<
               <Octicon className="icon" symbol={octicons.home} />
               Accounts
             </span>
-            <span id={this.getTabId(PreferencesTab.Integrations)}>
-              <Octicon className="icon" symbol={octicons.person} />
-              Integrations
-            </span>
             <span id={this.getTabId(PreferencesTab.Git)}>
               <Octicon className="icon" symbol={octicons.gitCommit} />
-              Git
+              Git &amp; Editor
             </span>
             <span id={this.getTabId(PreferencesTab.Appearance)}>
               <Octicon className="icon" symbol={octicons.paintbrush} />
@@ -311,23 +304,15 @@ export class Preferences extends React.Component<
             </span>
             <span id={this.getTabId(PreferencesTab.Diff)}>
               <Octicon className="icon" symbol={octicons.fileDiff} />
-              Fonts &amp; Diff
-            </span>
-            <span id={this.getTabId(PreferencesTab.Notifications)}>
-              <Octicon className="icon" symbol={octicons.bell} />
-              Notifications
+              Diff &amp; Fonts
             </span>
             <span id={this.getTabId(PreferencesTab.Prompts)}>
               <Octicon className="icon" symbol={octicons.question} />
-              Prompts
+              Prompts &amp; Alerts
             </span>
             <span id={this.getTabId(PreferencesTab.Advanced)}>
               <Octicon className="icon" symbol={octicons.gear} />
               Advanced
-            </span>
-            <span id={this.getTabId(PreferencesTab.Accessibility)}>
-              <Octicon className="icon" symbol={octicons.accessibility} />
-              Accessibility
             </span>
           </TabBar>
 
@@ -344,9 +329,6 @@ export class Preferences extends React.Component<
       case PreferencesTab.Accounts:
         suffix = 'accounts'
         break
-      case PreferencesTab.Integrations:
-        suffix = 'integrations'
-        break
       case PreferencesTab.Git:
         suffix = 'git'
         break
@@ -356,17 +338,11 @@ export class Preferences extends React.Component<
       case PreferencesTab.Diff:
         suffix = 'diff'
         break
-      case PreferencesTab.Notifications:
-        suffix = 'notifications'
-        break
       case PreferencesTab.Prompts:
         suffix = 'prompts'
         break
       case PreferencesTab.Advanced:
         suffix = 'advanced'
-        break
-      case PreferencesTab.Accessibility:
-        suffix = 'accessibility'
         break
       default:
         return assertNever(tab, `Unknown tab type: ${tab}`)
@@ -413,20 +389,6 @@ export class Preferences extends React.Component<
           />
         )
         break
-      case PreferencesTab.Integrations: {
-        View = (
-          <Integrations
-            availableEditors={this.state.availableEditors}
-            selectedExternalEditor={this.state.selectedExternalEditor}
-            useCustomEditor={this.state.useCustomEditor}
-            customEditor={this.state.customEditor}
-            onSelectedEditorChanged={this.onSelectedEditorChanged}
-            onUseCustomEditorChanged={this.onUseCustomEditorChanged}
-            onCustomEditorChanged={this.onCustomEditorChanged}
-          />
-        )
-        break
-      }
       case PreferencesTab.Git: {
         const { existingLockFilePath } = this.state
         const error =
@@ -453,7 +415,13 @@ export class Preferences extends React.Component<
               onEmailChanged={this.onCommitterEmailChanged}
               onDefaultBranchChanged={this.onDefaultBranchChanged}
               isLoadingGitConfig={this.state.isLoadingGitConfig}
-              selectedExternalEditor={this.props.selectedExternalEditor}
+              availableEditors={this.state.availableEditors}
+              selectedExternalEditor={this.state.selectedExternalEditor}
+              useCustomEditor={this.state.useCustomEditor}
+              customEditor={this.state.customEditor}
+              onSelectedEditorChanged={this.onSelectedEditorChanged}
+              onUseCustomEditorChanged={this.onUseCustomEditorChanged}
+              onCustomEditorChanged={this.onCustomEditorChanged}
               onOpenFileInExternalEditor={this.props.onOpenFileInExternalEditor}
               globalGitConfigPath={this.state.globalGitConfigPath}
             />
@@ -466,22 +434,26 @@ export class Preferences extends React.Component<
           <Appearance
             selectedTheme={this.props.selectedTheme}
             onSelectedThemeChanged={this.onSelectedThemeChanged}
-            selectedTabSize={this.props.selectedTabSize}
-            onSelectedTabSizeChanged={this.onSelectedTabSizeChanged}
             titleBarStyle={this.props.titleBarStyle}
             onTitleBarStyleChanged={this.onTitleBarStyleChanged}
-            hideWhitespaceInDiff={this.state.hideWhitespaceInDiff}
-            onHideWhitespaceInDiffChanged={this.onHideWhitespaceInDiffChanged}
-            showSideBySideDiff={this.state.showSideBySideDiff}
-            onShowSideBySideDiffChanged={this.onShowSideBySideDiffChanged}
             seasonalSnowMode={this.state.seasonalSnowMode}
             onSeasonalSnowModeChanged={this.onSeasonalSnowModeChanged}
+            underlineLinks={this.state.underlineLinks}
+            onUnderlineLinksChanged={this.onUnderlineLinksChanged}
           />
         )
         break
       case PreferencesTab.Diff:
         View = (
           <DiffSettings
+            selectedTabSize={this.props.selectedTabSize}
+            onSelectedTabSizeChanged={this.onSelectedTabSizeChanged}
+            hideWhitespaceInDiff={this.state.hideWhitespaceInDiff}
+            onHideWhitespaceInDiffChanged={this.onHideWhitespaceInDiffChanged}
+            showSideBySideDiff={this.state.showSideBySideDiff}
+            onShowSideBySideDiffChanged={this.onShowSideBySideDiffChanged}
+            showDiffCheckMarks={this.state.showDiffCheckMarks}
+            onShowDiffCheckMarksChanged={this.onShowDiffCheckMarksChanged}
             diffFontFamily={this.state.diffFontFamily}
             onDiffFontFamilyChanged={this.onDiffFontFamilyChanged}
             diffFontSize={this.state.diffFontSize}
@@ -490,14 +462,6 @@ export class Preferences extends React.Component<
             onPreviewFontFamilyChanged={this.onPreviewFontFamilyChanged}
             previewFontSize={this.state.previewFontSize}
             onPreviewFontSizeChanged={this.onPreviewFontSizeChanged}
-          />
-        )
-        break
-      case PreferencesTab.Notifications:
-        View = (
-          <Notifications
-            notificationsEnabled={this.state.notificationsEnabled}
-            onNotificationsEnabledChanged={this.onNotificationsEnabledChanged}
           />
         )
         break
@@ -532,6 +496,8 @@ export class Preferences extends React.Component<
             onShowCommitLengthWarningChanged={
               this.onShowCommitLengthWarningChanged
             }
+            notificationsEnabled={this.state.notificationsEnabled}
+            onNotificationsEnabledChanged={this.onNotificationsEnabledChanged}
           />
         )
         break
@@ -555,16 +521,6 @@ export class Preferences extends React.Component<
         )
         break
       }
-      case PreferencesTab.Accessibility:
-        View = (
-          <Accessibility
-            underlineLinks={this.state.underlineLinks}
-            showDiffCheckMarks={this.state.showDiffCheckMarks}
-            onShowDiffCheckMarksChanged={this.onShowDiffCheckMarksChanged}
-            onUnderlineLinksChanged={this.onUnderlineLinksChanged}
-          />
-        )
-        break
       default:
         return assertNever(index, `Unknown tab index: ${index}`)
     }

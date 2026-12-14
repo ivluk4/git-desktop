@@ -8,31 +8,24 @@ import { TitleBarStyle } from '../lib/title-bar-style'
 import { Row } from '../lib/row'
 import { DialogContent } from '../dialog'
 import { RadioGroup } from '../lib/radio-group'
-import { RadioButton } from '../lib/radio-button'
 import { Checkbox, CheckboxValue } from '../lib/checkbox'
 import { Select } from '../lib/select'
 import { encodePathAsUrl } from '../../lib/path'
-import { tabSizeDefault } from '../../lib/stores/app-store'
 import { SeasonalSnowMode } from '../../lib/app-state'
 
 interface IAppearanceProps {
   readonly selectedTheme: ApplicationTheme
   readonly onSelectedThemeChanged: (theme: ApplicationTheme) => void
-  readonly selectedTabSize: number
-  readonly onSelectedTabSizeChanged: (tabSize: number) => void
   readonly titleBarStyle: TitleBarStyle
   readonly onTitleBarStyleChanged: (titleBarStyle: TitleBarStyle) => void
-  readonly hideWhitespaceInDiff: boolean
-  readonly onHideWhitespaceInDiffChanged: (hideWhitespaceInDiff: boolean) => void
-  readonly showSideBySideDiff: boolean
-  readonly onShowSideBySideDiffChanged: (showSideBySideDiff: boolean) => void
   readonly seasonalSnowMode: SeasonalSnowMode
   readonly onSeasonalSnowModeChanged: (mode: SeasonalSnowMode) => void
+  readonly underlineLinks: boolean
+  readonly onUnderlineLinksChanged: (value: boolean) => void
 }
 
 interface IAppearanceState {
   readonly selectedTheme: ApplicationTheme | null
-  readonly selectedTabSize: number
   readonly titleBarStyle: TitleBarStyle
 }
 
@@ -49,7 +42,6 @@ export class Appearance extends React.Component<
 
     this.state = {
       selectedTheme: usePropTheme ? props.selectedTheme : null,
-      selectedTabSize: props.selectedTabSize,
       titleBarStyle: props.titleBarStyle,
     }
 
@@ -71,25 +63,16 @@ export class Appearance extends React.Component<
       ? this.props.selectedTheme
       : await getCurrentlyAppliedTheme()
 
-    const selectedTabSize = this.props.selectedTabSize
-
-    this.setState({ selectedTheme, selectedTabSize })
+    this.setState({ selectedTheme })
   }
 
   private initializeSelectedTheme = async () => {
     const selectedTheme = await getCurrentlyAppliedTheme()
-    const selectedTabSize = this.props.selectedTabSize
-    this.setState({ selectedTheme, selectedTabSize })
+    this.setState({ selectedTheme })
   }
 
   private onSelectedThemeChanged = (theme: ApplicationTheme) => {
     this.props.onSelectedThemeChanged(theme)
-  }
-
-  private onSelectedTabSizeChanged = (
-    event: React.FormEvent<HTMLSelectElement>
-  ) => {
-    this.props.onSelectedTabSizeChanged(parseInt(event.currentTarget.value))
   }
 
   private onSelectChanged = (event: React.FormEvent<HTMLSelectElement>) => {
@@ -98,26 +81,18 @@ export class Appearance extends React.Component<
     this.props.onTitleBarStyleChanged(titleBarStyle)
   }
 
-  private onHideWhitespaceChangesChanged = (
-    event: React.FormEvent<HTMLInputElement>
-  ) => {
-    this.props.onHideWhitespaceInDiffChanged(event.currentTarget.checked)
-  }
-
-  private onUnifiedSelected = () => {
-    this.props.onShowSideBySideDiffChanged(false)
-  }
-
-  private onSideBySideSelected = () => {
-    this.props.onShowSideBySideDiffChanged(true)
-  }
-
   private onSeasonalSnowModeChanged = (
     event: React.FormEvent<HTMLSelectElement>
   ) => {
     this.props.onSeasonalSnowModeChanged(
       event.currentTarget.value as SeasonalSnowMode
     )
+  }
+
+  private onUnderlineLinksChanged = (
+    event: React.FormEvent<HTMLInputElement>
+  ) => {
+    this.props.onUnderlineLinksChanged(event.currentTarget.checked)
   }
 
   public renderThemeSwatch = (theme: ApplicationTheme) => {
@@ -216,59 +191,40 @@ export class Appearance extends React.Component<
     )
   }
 
-  private renderSelectedTabSize() {
-    const availableTabSizes: number[] = [1, 2, 3, 4, 5, 6, 8, 10, 12]
+  private renderExampleLink() {
+    // The example link is rendered with inline style to override the global setting.
+    const style = {
+      textDecoration: this.props.underlineLinks ? 'underline' : 'none',
+    }
 
     return (
-      <div className="appearance-section">
-        <h2 id="diff-heading">{'Diff'}</h2>
+      <span className="link-button-component" style={style}>
+        This is an example link
+      </span>
+    )
+  }
 
-        <Select
-          value={this.state.selectedTabSize.toString()}
-          label={__DARWIN__ ? 'Tab Size' : 'Tab size'}
-          onChange={this.onSelectedTabSizeChanged}
+  private renderAccessibilitySection() {
+    return (
+      <div className="appearance-section" style={{ marginTop: 14 }}>
+        <h2>Accessibility</h2>
+        <Checkbox
+          label="Underline links"
+          value={
+            this.props.underlineLinks ? CheckboxValue.On : CheckboxValue.Off
+          }
+          onChange={this.onUnderlineLinksChanged}
+          ariaDescribedBy="underline-setting-description"
+        />
+        <p
+          id="underline-setting-description"
+          className="git-settings-description"
+          style={{ marginTop: 8 }}
         >
-          {availableTabSizes.map(n => (
-            <option key={n} value={n}>
-              {n === tabSizeDefault ? `${n} (default)` : n}
-            </option>
-          ))}
-        </Select>
-
-        <div style={{ marginTop: 8 }}>
-          <Row>
-            <Checkbox
-              label="Hide whitespace changes"
-              value={
-                this.props.hideWhitespaceInDiff
-                  ? CheckboxValue.On
-                  : CheckboxValue.Off
-              }
-              onChange={this.onHideWhitespaceChangesChanged}
-            />
-          </Row>
-        </div>
-
-        <fieldset
-          role="radiogroup"
-          style={{ margin: '8px 0 0 0', padding: 0 }}
-        >
-          <legend style={{ marginBottom: 4 }}>Diff display</legend>
-          <div style={{ display: 'flex', gap: 'var(--spacing)' }}>
-            <RadioButton
-              value="Unified"
-              checked={!this.props.showSideBySideDiff}
-              label="Unified"
-              onSelected={this.onUnifiedSelected}
-            />
-            <RadioButton
-              value="Split"
-              checked={this.props.showSideBySideDiff}
-              label="Split"
-              onSelected={this.onSideBySideSelected}
-            />
-          </div>
-        </fieldset>
+          When enabled, GitHub Desktop will underline links in commit messages,
+          comments, and other text fields. This can help make links easier to
+          distinguish. {this.renderExampleLink()}
+        </p>
       </div>
     )
   }
@@ -277,8 +233,8 @@ export class Appearance extends React.Component<
     return (
       <DialogContent>
         {this.renderSelectedTheme()}
-        {this.renderSelectedTabSize()}
         {this.renderTitleBarAndSeasonalSection()}
+        {this.renderAccessibilitySection()}
       </DialogContent>
     )
   }
