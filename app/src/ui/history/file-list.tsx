@@ -8,6 +8,8 @@ import {
   FileTreeRow,
   FileViewMode,
   getDisplayedFileRows,
+  getSavedFileViewMode,
+  saveFileViewMode,
 } from '../lib/file-tree'
 import {
   FileListFilterBar,
@@ -44,7 +46,7 @@ export class FileList extends React.Component<IFileListProps, IFileListState> {
     this.state = {
       focusedRow: null,
       filterText: '',
-      viewMode: 'list',
+      viewMode: getSavedFileViewMode(),
       collapsedDirs: new Set(),
     }
   }
@@ -75,6 +77,7 @@ export class FileList extends React.Component<IFileListProps, IFileListState> {
   }
 
   private onViewModeChanged = (viewMode: FileViewMode) => {
+    saveFileViewMode(viewMode)
     this.setState({ viewMode })
   }
 

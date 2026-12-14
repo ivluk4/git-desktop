@@ -55,7 +55,9 @@ import {
   FileTreeRow,
   FileViewMode,
   getDisplayedFileRows,
+  getSavedFileViewMode,
   ROOT_TREE_DIR_PATH,
+  saveFileViewMode,
 } from '../lib/file-tree'
 import {
   FileListFilterBar,
@@ -275,7 +277,7 @@ export class ChangesList extends React.Component<
       selectedRows: getSelectedRowsFromProps(props),
       focusedRow: null,
       filterText: '',
-      viewMode: 'list',
+      viewMode: getSavedFileViewMode(),
       collapsedDirs: new Set(),
     }
   }
@@ -308,6 +310,7 @@ export class ChangesList extends React.Component<
   }
 
   private onViewModeChanged = (viewMode: FileViewMode) => {
+    saveFileViewMode(viewMode)
     this.setState({ viewMode })
   }
 

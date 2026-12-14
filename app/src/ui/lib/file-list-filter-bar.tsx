@@ -97,6 +97,11 @@ interface IFileTreeDirRowItemProps {
 
 /** Renders a collapsible directory row in a file tree. */
 export class FileTreeDirRowItem extends React.PureComponent<IFileTreeDirRowItemProps> {
+  private onMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
+    event.stopPropagation()
+    event.preventDefault()
+  }
+
   private onClick = (event: React.MouseEvent<HTMLDivElement>) => {
     event.stopPropagation()
     this.props.onToggleDir(this.props.row.dirPath)
@@ -130,6 +135,7 @@ export class FileTreeDirRowItem extends React.PureComponent<IFileTreeDirRowItemP
             : 'file-tree-dir-row'
         }
         style={{ paddingLeft: `${row.depth * TREE_INDENT_STEP + 6}px` }}
+        onMouseDown={this.onMouseDown}
         onClick={this.onClick}
       >
         <Octicon

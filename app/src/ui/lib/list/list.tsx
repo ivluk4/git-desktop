@@ -1003,6 +1003,13 @@ export class List extends React.Component<IListProps, IListState> {
   }
 
   public componentDidUpdate(prevProps: IListProps, prevState: IListState) {
+    if (
+      this.props.rowCount !== prevProps.rowCount &&
+      this.focusRow >= this.props.rowCount
+    ) {
+      this.focusRow = -1
+    }
+
     const { scrollToRow, setScrollTop } = this.props
     if (scrollToRow !== undefined && prevProps.scrollToRow !== scrollToRow) {
       // Prefer scrollTop position over scrollToRow

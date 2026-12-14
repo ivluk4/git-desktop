@@ -1,5 +1,27 @@
 export type FileViewMode = 'list' | 'tree'
 
+const fileViewModeStorageKey = 'file-list-view-mode'
+
+export function getSavedFileViewMode(): FileViewMode {
+  try {
+    const value = localStorage.getItem(fileViewModeStorageKey)
+    if (value === 'tree' || value === 'list') {
+      return value
+    }
+  } catch {
+    // ignore storage access errors
+  }
+  return 'list'
+}
+
+export function saveFileViewMode(mode: FileViewMode): void {
+  try {
+    localStorage.setItem(fileViewModeStorageKey, mode)
+  } catch {
+    // ignore storage access errors
+  }
+}
+
 export const ROOT_TREE_DIR_PATH = '__root__'
 
 export interface IFilteredFileItem<T extends { readonly path: string }> {
