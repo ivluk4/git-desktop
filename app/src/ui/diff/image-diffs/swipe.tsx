@@ -47,6 +47,8 @@ export class Swipe extends React.Component<
                 image={this.props.previous}
                 onElementLoad={this.props.onPreviousImageLoad}
                 style={maxSize}
+                zoom={this.props.zoom}
+                onZoomChange={this.props.onZoomChange}
               />
             </div>
             <div
@@ -61,6 +63,8 @@ export class Swipe extends React.Component<
                   image={this.props.current}
                   onElementLoad={this.props.onCurrentImageLoad}
                   style={maxSize}
+                  zoom={this.props.zoom}
+                  onZoomChange={this.props.onZoomChange}
                 />
               </div>
             </div>

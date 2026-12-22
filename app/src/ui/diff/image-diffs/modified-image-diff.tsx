@@ -8,6 +8,8 @@ import { OnionSkin } from './onion-skin'
 import { Swipe } from './swipe'
 import { assertNever } from '../../../lib/fatal-error'
 import { ISize, getMaxFitSize } from './sizing'
+import { DefaultImageZoomState, IImageZoomState } from './image-zoom'
+import { ImageZoomControls } from './image-zoom-controls'
 
 interface IModifiedImageDiffProps {
   readonly previous: Image
@@ -42,6 +44,12 @@ export interface ICommonImageDiffProperties {
    * the images, which is then used to calculate the aspect fit size.
    */
   readonly onContainerRef: (e: HTMLElement | null) => void
+
+  /** The synchronized zoom state for the images. */
+  readonly zoom: IImageZoomState
+
+  /** Called when the zoom state changes. */
+  readonly onZoomChange: (zoom: IImageZoomState) => void
 }
 
 interface IModifiedImageDiffState {
@@ -53,6 +61,9 @@ interface IModifiedImageDiffState {
 
   /** The size of the container element. */
   readonly containerSize: ISize | null
+
+  /** The current zoom and pan state. */
+  readonly zoom: IImageZoomState
 }
 
 /** A component which renders the changes to an image in the repository */
@@ -91,7 +102,21 @@ export class ModifiedImageDiff extends React.Component<
       previousImageSize: null,
       currentImageSize: null,
       containerSize: null,
+      zoom: DefaultImageZoomState,
     }
+  }
+
+  public componentDidUpdate(prevProps: IModifiedImageDiffProps) {
+    if (
+      prevProps.previous !== this.props.previous ||
+      prevProps.current !== this.props.current
+    ) {
+      this.setState({ zoom: DefaultImageZoomState })
+    }
+  }
+
+  private onZoomChange = (zoom: IImageZoomState) => {
+    this.setState({ zoom })
   }
 
   private onPreviousImageLoad = (img: HTMLImageElement) => {
@@ -150,16 +175,22 @@ export class ModifiedImageDiff extends React.Component<
       <div className="panel image" id="diff">
         {this.renderCurrentDiffType()}
 
-        <TabBar
-          selectedIndex={this.props.diffType}
-          onTabClicked={this.props.onChangeDiffType}
-          type={TabBarType.Switch}
-        >
-          <span>2-up</span>
-          <span>Swipe</span>
-          <span>Onion Skin</span>
-          <span>Difference</span>
-        </TabBar>
+        <div className="image-diff-toolbar">
+          <TabBar
+            selectedIndex={this.props.diffType}
+            onTabClicked={this.props.onChangeDiffType}
+            type={TabBarType.Switch}
+          >
+            <span>2-up</span>
+            <span>Swipe</span>
+            <span>Onion Skin</span>
+            <span>Difference</span>
+          </TabBar>
+          <ImageZoomControls
+            zoom={this.state.zoom}
+            onZoomChange={this.onZoomChange}
+          />
+        </div>
       </div>
     )
   }
@@ -199,6 +230,8 @@ export class ModifiedImageDiff extends React.Component<
       onPreviousImageLoad: this.onPreviousImageLoad,
       onCurrentImageLoad: this.onCurrentImageLoad,
       onContainerRef: this.onContainerRef,
+      zoom: this.state.zoom,
+      onZoomChange: this.onZoomChange,
     }
   }
 }

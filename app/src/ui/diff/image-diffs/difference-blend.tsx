@@ -26,6 +26,8 @@ export class DifferenceBlend extends React.Component<
                 image={this.props.previous}
                 onElementLoad={this.props.onPreviousImageLoad}
                 style={maxSize}
+                zoom={this.props.zoom}
+                onZoomChange={this.props.onZoomChange}
               />
             </div>
 
@@ -37,6 +39,8 @@ export class DifferenceBlend extends React.Component<
                   ...maxSize,
                   mixBlendMode: 'difference',
                 }}
+                zoom={this.props.zoom}
+                onZoomChange={this.props.onZoomChange}
               />
             </div>
           </div>

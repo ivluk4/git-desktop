@@ -39,6 +39,8 @@ export class TwoUp extends React.Component<ITwoUpProps, {}> {
             <ImageContainer
               image={previous}
               onElementLoad={this.props.onPreviousImageLoad}
+              zoom={this.props.zoom}
+              onZoomChange={this.props.onZoomChange}
             />
 
             <div className="image-diff-footer">
@@ -54,6 +56,8 @@ export class TwoUp extends React.Component<ITwoUpProps, {}> {
             <ImageContainer
               image={current}
               onElementLoad={this.props.onCurrentImageLoad}
+              zoom={this.props.zoom}
+              onZoomChange={this.props.onZoomChange}
             />
 
             <div className="image-diff-footer">
