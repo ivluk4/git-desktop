@@ -1,6 +1,6 @@
 [package]
 name = "github-desktop"
-version = "1.5.2"
+version = "1.5.3"
 description = "GitHub Desktop - Tauri port"
 edition = "2021"
 
