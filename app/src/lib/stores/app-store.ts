@@ -435,10 +435,11 @@ const shellKey = 'shell'
 
 const repositoryIndicatorsEnabledKey = 'enable-repository-indicators'
 
-// background fetching should occur hourly when Desktop is active, but this
+// background fetching occurs periodically when Desktop is active, and this
 // lower interval ensures user interactions like switching repositories and
-// switching between apps does not result in excessive fetching in the app
-const BackgroundFetchMinimumInterval = 30 * 60 * 1000
+// switching between apps do not result in excessive fetching while still
+// allowing scheduled 5-minute background fetches to run
+const BackgroundFetchMinimumInterval = 4 * 60 * 1000
 
 /**
  * Wait 2 minutes before refreshing repository indicators
@@ -2130,10 +2131,6 @@ export class AppStore extends TypedBaseStore<IAppState> {
       fatalError(
         `We should only have on background fetcher active at once, but we're trying to start background fetching on ${repository.name} while another background fetcher is still active!`
       )
-    }
-
-    if (!repository.gitHubRepository) {
-      return
     }
 
     // Todo: add logic to background checker to check the API before fetching

@@ -6,9 +6,10 @@ import { AccountsStore } from '../accounts-store'
 
 /**
  * A default interval at which to automatically fetch repositories, if the
- * server doesn't specify one or the header is malformed.
+ * server doesn't specify one, the repository is not hosted on GitHub, or the
+ * header is malformed.
  */
-const DefaultFetchInterval = 1000 * 60 * 60
+const DefaultFetchInterval = 1000 * 5 * 60
 
 /**
  * A minimum fetch interval, to protect against the server accidentally sending
@@ -46,9 +47,6 @@ export class BackgroundFetcher {
     }
 
     const gitHubRepository = this.repository.gitHubRepository
-    if (!gitHubRepository) {
-      return
-    }
 
     if (withInitialSkew) {
       this.timeoutHandle = window.setTimeout(
@@ -76,7 +74,7 @@ export class BackgroundFetcher {
 
   /** Perform a fetch and schedule the next one. */
   private async performAndScheduleFetch(
-    repository: GitHubRepository
+    repository: GitHubRepository | null
   ): Promise<void> {
     if (this.stopped) {
       return
@@ -117,8 +115,12 @@ export class BackgroundFetcher {
 
   /** Get the allowed fetch interval from the server. */
   private async getFetchInterval(
-    repository: GitHubRepository
+    repository: GitHubRepository | null
   ): Promise<number> {
+    if (!repository) {
+      return DefaultFetchInterval + skewInterval()
+    }
+
     const account = getAccountForEndpoint(
       await this.accountsStore.getAll(),
       repository.endpoint

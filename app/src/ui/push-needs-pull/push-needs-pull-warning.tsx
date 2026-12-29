@@ -36,7 +36,7 @@ export class PushNeedsPullWarning extends React.Component<
         dismissDisabled={this.state.isLoading}
         disabled={this.state.isLoading}
         onDismissed={this.props.onDismissed}
-        onSubmit={this.onFetch}
+        onSubmit={this.onFetchAndPull}
         loading={this.state.isLoading}
         type="warning"
       >
@@ -44,13 +44,13 @@ export class PushNeedsPullWarning extends React.Component<
           <p>
             Desktop is unable to push commits to this branch because there are
             commits on the remote that are not present on your local branch.
-            Fetch these new commits before pushing in order to reconcile them
-            with your local commits.
+            Fetch and pull these new commits before pushing in order to
+            reconcile them with your local commits.
           </p>
         </DialogContent>
         <DialogFooter>
           <OkCancelButtonGroup
-            okButtonText="Fetch"
+            okButtonText="Fetch & Pull"
             okButtonDisabled={this.state.isLoading}
           />
         </DialogFooter>
@@ -58,13 +58,17 @@ export class PushNeedsPullWarning extends React.Component<
     )
   }
 
-  private onFetch = async () => {
+  private onFetchAndPull = async () => {
     this.setState({ isLoading: true })
-    await this.props.dispatcher.fetch(
-      this.props.repository,
-      FetchType.UserInitiatedTask
-    )
-    this.setState({ isLoading: false })
-    this.props.onDismissed()
+    try {
+      await this.props.dispatcher.fetch(
+        this.props.repository,
+        FetchType.UserInitiatedTask
+      )
+      await this.props.dispatcher.pull(this.props.repository)
+    } finally {
+      this.setState({ isLoading: false })
+      this.props.onDismissed()
+    }
   }
 }
