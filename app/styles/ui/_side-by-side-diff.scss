@@ -509,48 +509,91 @@
     }
   }
 
-  .diff-search {
-    position: absolute;
-    top: 0;
-    right: var(--spacing);
-    border: var(--base-border);
-    border-top: 0;
-    border-radius: 0 0 var(--border-radius) var(--border-radius);
-    padding: var(--spacing-half) var(--spacing);
-    box-shadow: var(--base-box-shadow);
-    z-index: var(--popup-z-index);
-    background: var(--background-color);
+  .cm-search-result {
+    background-color: rgba(234, 179, 8, 0.35);
+    border-radius: 2px;
 
-    .text-box-component {
-      input {
-        border: 0;
-        box-shadow: none;
+    &.cm-selected {
+      background-color: #f59e0b;
+      color: #111827;
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.9);
+    }
+  }
+}
 
-        background: var(--box-background-color);
-        color: var(--text-color);
-        font-size: var(--font-size);
-        font-family: var(--font-family-sans-serif);
-        height: var(--text-field-height);
-        padding: 0;
-        width: 180px;
+.diff-search {
+  position: absolute;
+  top: 0;
+  right: var(--spacing);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: var(--base-border);
+  border-top: 0;
+  border-radius: 0 0 var(--border-radius) var(--border-radius);
+  padding: 4px 6px 4px 10px;
+  box-shadow: var(--base-box-shadow);
+  z-index: var(--popup-z-index);
+  background: var(--background-color);
 
-        &:focus {
-          border: none;
-          outline: 0;
-          box-shadow: none;
-        }
-      }
+  .diff-search-input {
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+    color: var(--text-color);
+    font-size: var(--font-size);
+    font-family: var(--font-family-sans-serif);
+    height: var(--text-field-height);
+    padding: 0;
+    width: 170px;
+
+    &:focus {
+      border: none;
+      outline: 0;
+      box-shadow: none;
     }
   }
 
-  .cm-search-result {
-    // match codemirror for now
-    // https://github.com/codemirror/CodeMirror/blob/264022ee4af4abca1c158944dc299a8faf8696d6/lib/codemirror.css#L333
-    background-color: rgba(255, 255, 0, 0.4);
+  .diff-search-count {
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary-color);
+    white-space: nowrap;
+    padding: 0 4px;
+    user-select: none;
 
-    &.cm-selected {
-      background: Highlight;
-      color: HighlightText;
+    &.no-results {
+      color: var(--color-deleted, #f85149);
+    }
+  }
+
+  .diff-search-btn {
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: var(--border-radius);
+    background: transparent;
+    color: var(--text-secondary-color);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      color: var(--text-color);
+      background: var(--box-alt-background-color);
+    }
+
+    &:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .octicon {
+      width: 14px;
+      height: 14px;
+      margin: 0;
     }
   }
 }

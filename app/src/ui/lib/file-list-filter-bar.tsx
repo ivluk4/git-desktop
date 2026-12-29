@@ -14,12 +14,35 @@ interface IFileListFilterBarProps {
 
 /** Compact filter input and List | Tree toggle for file lists. */
 export class FileListFilterBar extends React.PureComponent<IFileListFilterBarProps> {
+  private inputRef = React.createRef<HTMLInputElement>()
+
+  public focus() {
+    const input = this.inputRef.current
+    if (input !== null) {
+      input.focus()
+      input.select()
+    }
+  }
+
   private onInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     this.props.onFilterTextChanged(event.currentTarget.value)
   }
 
+  private onInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
+      if (this.props.filterText.length > 0) {
+        event.preventDefault()
+        event.stopPropagation()
+        this.props.onFilterTextChanged('')
+      } else {
+        event.currentTarget.blur()
+      }
+    }
+  }
+
   private onClearClick = () => {
     this.props.onFilterTextChanged('')
+    this.inputRef.current?.focus()
   }
 
   private onListModeClick = () => {
@@ -38,12 +61,15 @@ export class FileListFilterBar extends React.PureComponent<IFileListFilterBarPro
         <div className="file-filter-input-wrap">
           <Octicon symbol={octicons.search} className="filter-search-icon" />
           <input
+            ref={this.inputRef}
             type="text"
             className="file-filter-input"
             placeholder="Filter files..."
             aria-label="Filter files"
+            aria-keyshortcuts={__DARWIN__ ? 'Meta+F' : 'Control+F'}
             value={filterText}
             onChange={this.onInputChange}
+            onKeyDown={this.onInputKeyDown}
           />
           {filterText.length > 0 && (
             <button

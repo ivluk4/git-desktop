@@ -270,6 +270,7 @@ export class ChangesList extends React.Component<
 > {
   private headerRef = createObservableRef<HTMLDivElement>()
   private includeAllCheckBoxRef = React.createRef<Checkbox>()
+  private filterBarRef = React.createRef<FileListFilterBar>()
 
   public constructor(props: IChangesListProps) {
     super(props)
@@ -307,6 +308,23 @@ export class ChangesList extends React.Component<
 
   private onFilterTextChanged = (filterText: string) => {
     this.setState({ filterText })
+  }
+
+  private onFileListKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const isCmdOrCtrl = __DARWIN__
+      ? event.metaKey && !event.ctrlKey
+      : event.ctrlKey && !event.metaKey
+
+    if (
+      isCmdOrCtrl &&
+      !event.shiftKey &&
+      !event.altKey &&
+      event.key.toLowerCase() === 'f'
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      this.filterBarRef.current?.focus()
+    }
   }
 
   private onViewModeChanged = (viewMode: FileViewMode) => {
@@ -1255,10 +1273,12 @@ export class ChangesList extends React.Component<
 
     return (
       <>
+        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
         <div
           className={classNames('changes-list-container', 'file-list', {
             'file-tree-mode': this.state.viewMode === 'tree',
           })}
+          onKeyDown={this.onFileListKeyDown}
         >
           {(this.state.viewMode !== 'tree' || files.length === 0) && (
             <div
@@ -1286,6 +1306,7 @@ export class ChangesList extends React.Component<
             </div>
           )}
           <FileListFilterBar
+            ref={this.filterBarRef}
             filterText={this.state.filterText}
             onFilterTextChanged={this.onFilterTextChanged}
             viewMode={this.state.viewMode}

@@ -40,6 +40,8 @@ interface IFileListState {
  * Display a list of changed files as part of a commit or stash
  */
 export class FileList extends React.Component<IFileListProps, IFileListState> {
+  private filterBarRef = React.createRef<FileListFilterBar>()
+
   public constructor(props: IFileListProps) {
     super(props)
 
@@ -74,6 +76,23 @@ export class FileList extends React.Component<IFileListProps, IFileListState> {
 
   private onFilterTextChanged = (filterText: string) => {
     this.setState({ filterText })
+  }
+
+  private onFileListKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const isCmdOrCtrl = __DARWIN__
+      ? event.metaKey && !event.ctrlKey
+      : event.ctrlKey && !event.metaKey
+
+    if (
+      isCmdOrCtrl &&
+      !event.shiftKey &&
+      !event.altKey &&
+      event.key.toLowerCase() === 'f'
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      this.filterBarRef.current?.focus()
+    }
   }
 
   private onViewModeChanged = (viewMode: FileViewMode) => {
@@ -175,8 +194,10 @@ export class FileList extends React.Component<IFileListProps, IFileListState> {
       this.state.viewMode === 'tree' ? 'file-list file-tree-mode' : 'file-list'
 
     return (
-      <div className={listClassName}>
+      // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+      <div className={listClassName} onKeyDown={this.onFileListKeyDown}>
         <FileListFilterBar
+          ref={this.filterBarRef}
           filterText={this.state.filterText}
           onFilterTextChanged={this.onFilterTextChanged}
           viewMode={this.state.viewMode}

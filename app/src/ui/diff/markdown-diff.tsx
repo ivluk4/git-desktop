@@ -14,8 +14,91 @@ import { shell } from '../../lib/app-shell'
 import { highlight } from '../../lib/highlighter/worker'
 import { ITokens } from '../../lib/highlighter/types'
 import { IFileContents } from './syntax-highlighting'
+import { DiffSearchInput } from './diff-search-input'
+import {
+  getDiffSearchState,
+  setDiffSearchState,
+} from './diff-search-state'
 
 type ChangedFile = WorkingDirectoryFileChange | CommittedFileChange
+
+const SearchHighlightClass = 'md-search-highlight'
+
+function clearMarkdownHighlights(root: HTMLElement) {
+  const marks = root.querySelectorAll(`mark.${SearchHighlightClass}`)
+  for (const mark of Array.from(marks)) {
+    const parent = mark.parentNode
+    if (parent !== null) {
+      parent.replaceChild(document.createTextNode(mark.textContent ?? ''), mark)
+    }
+  }
+  if (marks.length > 0) {
+    root.normalize()
+  }
+}
+
+function applyMarkdownHighlights(
+  root: HTMLElement,
+  query: string
+): HTMLElement[] {
+  clearMarkdownHighlights(root)
+
+  const trimmed = query.trim()
+  if (trimmed.length === 0) {
+    return []
+  }
+
+  const lowerQuery = trimmed.toLowerCase()
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null)
+  const textNodes: Text[] = []
+
+  let current = walker.nextNode()
+  while (current !== null) {
+    if (current instanceof Text && current.nodeValue && current.nodeValue.length > 0) {
+      textNodes.push(current)
+    }
+    current = walker.nextNode()
+  }
+
+  const marks: HTMLElement[] = []
+
+  for (const node of textNodes) {
+    const text = node.nodeValue ?? ''
+    const lowerText = text.toLowerCase()
+    let matchIndex = lowerText.indexOf(lowerQuery)
+    if (matchIndex === -1) {
+      continue
+    }
+
+    const frag = document.createDocumentFragment()
+    let lastIndex = 0
+
+    while (matchIndex !== -1) {
+      if (matchIndex > lastIndex) {
+        frag.appendChild(
+          document.createTextNode(text.slice(lastIndex, matchIndex))
+        )
+      }
+
+      const mark = document.createElement('mark')
+      mark.className = SearchHighlightClass
+      mark.textContent = text.slice(matchIndex, matchIndex + trimmed.length)
+      frag.appendChild(mark)
+      marks.push(mark)
+
+      lastIndex = matchIndex + trimmed.length
+      matchIndex = lowerText.indexOf(lowerQuery, lastIndex)
+    }
+
+    if (lastIndex < text.length) {
+      frag.appendChild(document.createTextNode(text.slice(lastIndex)))
+    }
+
+    node.parentNode?.replaceChild(frag, node)
+  }
+
+  return marks
+}
 
 export type MarkdownViewMode = 'diff' | 'preview'
 
@@ -147,28 +230,176 @@ interface IMarkdownDiffProps {
   readonly repositoryPath?: string
 }
 
+interface IMarkdownDiffState {
+  readonly isSearching: boolean
+  readonly searchQuery: string
+  readonly matchCount: number
+  readonly activeMatchIndex: number
+}
+
 /** Renders a preview of a Markdown file's contents. */
-export class MarkdownDiff extends React.PureComponent<IMarkdownDiffProps> {
+export class MarkdownDiff extends React.PureComponent<
+  IMarkdownDiffProps,
+  IMarkdownDiffState
+> {
   private containerRef = React.createRef<HTMLDivElement>()
   private contentRef = React.createRef<HTMLDivElement>()
+  private searchInputRef = React.createRef<DiffSearchInput>()
   private isUnmounted = false
   private objectUrls: string[] = []
+  private searchMarks: HTMLElement[] = []
+  private autoFocusSearch = true
+
+  public constructor(props: IMarkdownDiffProps) {
+    super(props)
+    const savedSearch = getDiffSearchState()
+    this.autoFocusSearch = false
+    this.state = {
+      isSearching: savedSearch.isSearching,
+      searchQuery: savedSearch.query,
+      matchCount: 0,
+      activeMatchIndex: 0,
+    }
+  }
 
   public componentDidMount() {
     this.containerRef.current?.addEventListener('click', this.onClick)
+    window.addEventListener('keydown', this.onWindowKeyDown)
+    document.addEventListener('find-text', this.showSearch)
     this.highlightCodeBlocks()
     this.resolveLocalImages()
+    if (this.state.isSearching && this.state.searchQuery.trim().length > 0) {
+      this.runSearch(this.state.searchQuery, 0)
+    }
   }
 
-  public componentDidUpdate() {
-    this.highlightCodeBlocks()
-    this.resolveLocalImages()
+  public componentDidUpdate(prevProps: IMarkdownDiffProps) {
+    const contentChanged =
+      prevProps.file.path !== this.props.file.path ||
+      prevProps.fileContents !== this.props.fileContents
+
+    if (contentChanged) {
+      this.highlightCodeBlocks()
+      this.resolveLocalImages()
+      if (this.state.isSearching && this.state.searchQuery.trim().length > 0) {
+        this.runSearch(this.state.searchQuery, 0)
+      }
+    }
   }
 
   public componentWillUnmount() {
     this.isUnmounted = true
     this.containerRef.current?.removeEventListener('click', this.onClick)
+    window.removeEventListener('keydown', this.onWindowKeyDown)
+    document.removeEventListener('find-text', this.showSearch)
     this.revokeObjectUrls()
+  }
+
+  private onWindowKeyDown = (event: KeyboardEvent) => {
+    if (event.defaultPrevented) {
+      return
+    }
+
+    const isCmdOrCtrl = __DARWIN__
+      ? event.metaKey && !event.ctrlKey
+      : event.ctrlKey
+
+    if (
+      isCmdOrCtrl &&
+      !event.shiftKey &&
+      !event.altKey &&
+      event.key.toLowerCase() === 'f'
+    ) {
+      event.preventDefault()
+      this.showSearch()
+    }
+  }
+
+  private showSearch = () => {
+    if (!this.state.isSearching) {
+      this.autoFocusSearch = true
+      setDiffSearchState({ isSearching: true, query: '' })
+      this.setState({
+        isSearching: true,
+        searchQuery: '',
+        matchCount: 0,
+        activeMatchIndex: 0,
+      })
+    } else {
+      this.searchInputRef.current?.focus()
+    }
+  }
+
+  private onSearchQueryChanged = (searchQuery: string) => {
+    setDiffSearchState({ isSearching: true, query: searchQuery })
+    this.runSearch(searchQuery, 0)
+  }
+
+  private onSearch = (searchQuery: string, direction: 'next' | 'previous') => {
+    setDiffSearchState({ isSearching: true, query: searchQuery })
+    if (searchQuery !== this.state.searchQuery) {
+      this.runSearch(searchQuery, 0)
+      return
+    }
+
+    const count = this.searchMarks.length
+    if (count === 0) {
+      return
+    }
+
+    const delta = direction === 'next' ? 1 : -1
+    const nextIndex = (this.state.activeMatchIndex + delta + count) % count
+    this.selectMatch(nextIndex)
+  }
+
+  private onSearchClose = () => {
+    setDiffSearchState({ isSearching: false, query: '' })
+    const contentEl = this.contentRef.current
+    if (contentEl !== null) {
+      clearMarkdownHighlights(contentEl)
+    }
+    this.searchMarks = []
+    this.setState({
+      isSearching: false,
+      searchQuery: '',
+      matchCount: 0,
+      activeMatchIndex: 0,
+    })
+  }
+
+  private runSearch(searchQuery: string, targetIndex: number) {
+    const contentEl = this.contentRef.current
+    if (contentEl === null) {
+      this.searchMarks = []
+      this.setState({ searchQuery, matchCount: 0, activeMatchIndex: 0 })
+      return
+    }
+
+    this.searchMarks = applyMarkdownHighlights(contentEl, searchQuery)
+    const matchCount = this.searchMarks.length
+    const activeMatchIndex =
+      matchCount > 0 ? Math.min(targetIndex, matchCount - 1) : 0
+
+    if (matchCount > 0) {
+      const active = this.searchMarks[activeMatchIndex]
+      active.classList.add('active')
+      active.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }
+
+    this.setState({ searchQuery, matchCount, activeMatchIndex })
+  }
+
+  private selectMatch(index: number) {
+    const prev = this.searchMarks[this.state.activeMatchIndex]
+    prev?.classList.remove('active')
+
+    const next = this.searchMarks[index]
+    if (next !== undefined) {
+      next.classList.add('active')
+      next.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }
+
+    this.setState({ activeMatchIndex: index })
   }
 
   private revokeObjectUrls() {
@@ -283,6 +514,10 @@ export class MarkdownDiff extends React.PureComponent<IMarkdownDiffProps> {
       codeEl.textContent = ''
       codeEl.appendChild(frag)
     }
+
+    if (this.state.isSearching && this.state.searchQuery.trim().length > 0) {
+      this.runSearch(this.state.searchQuery, this.state.activeMatchIndex)
+    }
   }
 
   private onClick = (event: MouseEvent) => {
@@ -337,15 +572,33 @@ export class MarkdownDiff extends React.PureComponent<IMarkdownDiffProps> {
     }
 
     const html = renderMarkdownToHtml(markdown)
+    const { isSearching, searchQuery, matchCount, activeMatchIndex } =
+      this.state
 
     return (
-      <div className="markdown-diff cm-s-default" ref={this.containerRef}>
-        <div className="markdown-body">
-          <div
-            className="markdown-diff-content"
-            ref={this.contentRef}
-            dangerouslySetInnerHTML={{ __html: html }}
+      <div className="markdown-diff-wrapper">
+        {isSearching && (
+          <DiffSearchInput
+            ref={this.searchInputRef}
+            onSearch={this.onSearch}
+            onQueryChanged={this.onSearchQueryChanged}
+            onClose={this.onSearchClose}
+            initialValue={searchQuery}
+            autoFocus={this.autoFocusSearch}
+            matchCount={
+              searchQuery.trim().length > 0 ? matchCount : undefined
+            }
+            activeMatchIndex={activeMatchIndex}
           />
+        )}
+        <div className="markdown-diff cm-s-default" ref={this.containerRef}>
+          <div className="markdown-body">
+            <div
+              className="markdown-diff-content"
+              ref={this.contentRef}
+              dangerouslySetInnerHTML={{ __html: html }}
+            />
+          </div>
         </div>
       </div>
     )
