@@ -2291,10 +2291,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
     this.diffFontSize = getNumber(diffFontSizeKey, diffFontSizeDefault)
     this.previewFontFamily =
       localStorage.getItem(previewFontFamilyKey) ?? previewFontFamilyDefault
-    this.previewFontSize = getNumber(
-      previewFontSizeKey,
-      previewFontSizeDefault
-    )
+    this.previewFontSize = getNumber(previewFontSizeKey, previewFontSizeDefault)
     const savedSnowMode = localStorage.getItem(seasonalSnowModeKey)
     this.seasonalSnowMode =
       savedSnowMode === 'auto' ||
@@ -4760,6 +4757,40 @@ export class AppStore extends TypedBaseStore<IAppState> {
       }))
       this.emitUpdate()
     }
+  }
+
+  /**
+   * Sync the current branch: always fetch and pull first (if the remote has
+   * new commits), then push any local commits. Stops if the pull fails or
+   * leaves conflicts.
+   */
+  public async _sync(repository: Repository): Promise<void> {
+    await this.withRefreshedGitHubRepository(repository, async repository => {
+      const hasRemote = this.repositoryStateCache.get(repository).remote
+      if (hasRemote !== null) {
+        await this.performFetch(repository, FetchType.UserInitiatedTask)
+      }
+
+      let state = this.repositoryStateCache.get(repository)
+      if (state.aheadBehind !== null && state.aheadBehind.behind > 0) {
+        await this.performPull(repository)
+        state = this.repositoryStateCache.get(repository)
+        if (
+          state.changesState.conflictState !== null ||
+          (state.aheadBehind !== null && state.aheadBehind.behind > 0)
+        ) {
+          return
+        }
+      }
+
+      if (
+        state.aheadBehind === null ||
+        state.aheadBehind.ahead > 0 ||
+        (this.gitStoreCache.get(repository).tagsToPush?.length ?? 0) > 0
+      ) {
+        await this.performPush(repository)
+      }
+    })
   }
 
   public async _pull(repository: Repository): Promise<void> {

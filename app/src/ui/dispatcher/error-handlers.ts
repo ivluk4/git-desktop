@@ -210,7 +210,8 @@ export async function pushNeedsPullHandler(
     return error
   }
 
-  dispatcher.showPopup({ type: PopupType.PushNeedsPull, repository })
+  // Remote has new commits: pull first, then push, without any dialog.
+  dispatcher.sync(repository)
 
   return null
 }

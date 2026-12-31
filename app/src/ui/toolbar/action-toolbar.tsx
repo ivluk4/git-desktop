@@ -5,13 +5,11 @@ import { Dispatcher } from '../dispatcher'
 import { Repository } from '../../models/repository'
 import { IAheadBehind } from '../../models/branch'
 import { TipState } from '../../models/tip'
-import { FetchType } from '../../models/fetch'
 import { Progress } from '../../models/progress'
 import { ForcePushBranchState } from '../../lib/rebase'
 import { Octicon, syncClockwise } from '../octicons'
 import * as octicons from '../octicons/octicons.generated'
 import { forcePushIcon } from './push-pull-button'
-import { RelativeTime } from '../relative-time'
 import { TooltippedContent } from '../lib/tooltipped-content'
 import { TooltipDirection } from '../lib/tooltip'
 import { AriaLiveContainer } from '../accessibility/aria-live-container'
@@ -95,7 +93,7 @@ export class ActionToolbar extends React.Component<
   }
 
   private getButtonCount(): number {
-    return this.props.repositoryProps !== null ? 4 : 1
+    return 1
   }
 
   private onToolbarKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -138,43 +136,54 @@ export class ActionToolbar extends React.Component<
     }
   }
 
-  private onFetchClick = () => {
-    const repoProps = this.props.repositoryProps
-    if (!repoProps || !this.canFetch(repoProps)) {
-      return
-    }
-
-    this.props.dispatcher.fetch(
-      repoProps.repository,
-      FetchType.UserInitiatedTask
-    )
-  }
-
-  private onPullClick = () => {
-    const repoProps = this.props.repositoryProps
-    if (!repoProps || !this.canPull(repoProps)) {
-      return
-    }
-
-    this.props.dispatcher.pull(repoProps.repository)
-  }
-
-  private onPushClick = () => {
+  private onSyncClick = () => {
     const repoProps = this.props.repositoryProps
     if (!repoProps || !this.canPush(repoProps)) {
       return
     }
 
-    if (
-      repoProps.remoteName !== null &&
-      repoProps.aheadBehind !== null &&
-      repoProps.forcePushBranchState === ForcePushBranchState.Recommended
-    ) {
+    const isUnpublished =
+      repoProps.remoteName === null || repoProps.aheadBehind === null
+
+    // Publishing a repository/branch has nothing to pull first.
+    if (isUnpublished) {
+      this.props.dispatcher.push(repoProps.repository)
+      return
+    }
+
+    if (repoProps.forcePushBranchState === ForcePushBranchState.Recommended) {
       this.props.dispatcher.confirmOrForcePush(repoProps.repository)
       return
     }
 
-    this.props.dispatcher.push(repoProps.repository)
+    // Always fetch, pull (if behind), then push (if ahead).
+    this.props.dispatcher.sync(repoProps.repository)
+  }
+
+  private getSyncTooltip(repoProps: IActionToolbarRepositoryProps): string {
+    const kind = repoProps.progress?.kind
+    if (kind === 'fetch' || kind === 'pull' || kind === 'push') {
+      return repoProps.progress?.description || repoProps.progress?.title || ''
+    }
+    if (
+      repoProps.remoteName === null ||
+      repoProps.aheadBehind === null ||
+      repoProps.tipState !== TipState.Valid ||
+      repoProps.forcePushBranchState === ForcePushBranchState.Recommended
+    ) {
+      return this.getPushTooltip(repoProps)
+    }
+    const { ahead, behind } = repoProps.aheadBehind
+    const parts: string[] = []
+    if (behind > 0) {
+      parts.push(`pull ${behind} incoming`)
+    }
+    const outgoing = ahead + repoProps.numTagsToPush
+    if (outgoing > 0) {
+      parts.push(`push ${outgoing} outgoing`)
+    }
+    const detail = parts.length > 0 ? `: ${parts.join(', ')}` : ''
+    return `Sync with ${repoProps.remoteName}${detail}`
   }
 
   private onPushContextMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -203,26 +212,6 @@ export class ActionToolbar extends React.Component<
     showContextualMenu(items)
   }
 
-  private canFetch(repoProps: IActionToolbarRepositoryProps): boolean {
-    return (
-      repoProps.remoteName !== null &&
-      !repoProps.networkActionInProgress &&
-      repoProps.progress === null &&
-      repoProps.tipState !== TipState.Unknown
-    )
-  }
-
-  private canPull(repoProps: IActionToolbarRepositoryProps): boolean {
-    return (
-      repoProps.remoteName !== null &&
-      repoProps.aheadBehind !== null &&
-      repoProps.tipState === TipState.Valid &&
-      !repoProps.rebaseInProgress &&
-      !repoProps.networkActionInProgress &&
-      repoProps.progress === null
-    )
-  }
-
   private canPush(repoProps: IActionToolbarRepositoryProps): boolean {
     if (
       repoProps.networkActionInProgress ||
@@ -237,54 +226,6 @@ export class ActionToolbar extends React.Component<
     }
 
     return repoProps.tipState === TipState.Valid
-  }
-
-  private getFetchTooltip(
-    repoProps: IActionToolbarRepositoryProps
-  ): JSX.Element | string {
-    if (repoProps.progress?.kind === 'fetch') {
-      return repoProps.progress.description || repoProps.progress.title
-    }
-    if (repoProps.remoteName === null) {
-      return 'No remote configured for this repository'
-    }
-    if (repoProps.lastFetched != null) {
-      return (
-        <span>
-          Fetch {repoProps.remoteName} (last fetched{' '}
-          <RelativeTime date={repoProps.lastFetched} />)
-        </span>
-      )
-    }
-    return `Fetch ${repoProps.remoteName} (never fetched)`
-  }
-
-  private getPullTooltip(repoProps: IActionToolbarRepositoryProps): string {
-    if (repoProps.progress?.kind === 'pull') {
-      return repoProps.progress.description || repoProps.progress.title
-    }
-    if (repoProps.remoteName === null) {
-      return 'Publish repository before pulling'
-    }
-    if (repoProps.tipState === TipState.Unborn) {
-      return 'Cannot pull on an unborn branch'
-    }
-    if (repoProps.tipState === TipState.Detached) {
-      return repoProps.rebaseInProgress
-        ? 'Rebase in progress'
-        : 'Cannot pull with detached HEAD'
-    }
-    if (repoProps.aheadBehind === null) {
-      return 'Current branch has no upstream branch yet'
-    }
-    const mode = repoProps.pullWithRebase ? ' with rebase' : ''
-    const behind = repoProps.aheadBehind.behind
-    if (behind > 0) {
-      return `Pull ${behind} incoming ${
-        behind === 1 ? 'commit' : 'commits'
-      }${mode} from ${repoProps.remoteName}`
-    }
-    return `Pull${mode} from ${repoProps.remoteName}`
   }
 
   private getPushTooltip(repoProps: IActionToolbarRepositoryProps): string {
@@ -319,13 +260,11 @@ export class ActionToolbar extends React.Component<
 
   private renderRepositoryActions(repoProps: IActionToolbarRepositoryProps) {
     const progressKind = repoProps.progress?.kind
-    const isFetching = progressKind === 'fetch'
-    const isPulling = progressKind === 'pull'
-    const isPushing = progressKind === 'push'
-
-    const fetchEnabled = this.canFetch(repoProps)
-    const pullEnabled = this.canPull(repoProps)
-    const pushEnabled = this.canPush(repoProps)
+    const isBusy =
+      progressKind === 'fetch' ||
+      progressKind === 'pull' ||
+      progressKind === 'push'
+    const syncEnabled = this.canPush(repoProps)
 
     const behindCount = repoProps.aheadBehind?.behind ?? 0
     const outgoingCount =
@@ -336,19 +275,25 @@ export class ActionToolbar extends React.Component<
       !isUnpublished &&
       repoProps.forcePushBranchState === ForcePushBranchState.Recommended
 
-    const pushIcon = isPushing
+    const syncIcon = isBusy
       ? syncClockwise
       : isUnpublished
       ? octicons.upload
       : isForcePushRecommended
       ? forcePushIcon
-      : octicons.arrowUp
+      : syncClockwise
 
-    const pushIconClass = isPushing
-      ? 'spin'
+    const syncIconClass = isBusy
+      ? 'spin icon-cyan'
       : isForcePushRecommended
       ? 'icon-amber'
       : 'icon-cyan'
+
+    const label = isUnpublished
+      ? 'Publish'
+      : isForcePushRecommended
+      ? 'Force push'
+      : 'Sync'
 
     return (
       <>
@@ -358,33 +303,7 @@ export class ActionToolbar extends React.Component<
           aria-label="Remote sync actions"
         >
           <TooltippedContent
-            tooltip={this.getFetchTooltip(repoProps)}
-            direction={TooltipDirection.SOUTH}
-            tagName="div"
-            className="action-btn-wrapper"
-          >
-            <button
-              type="button"
-              className="toolbar-action-btn"
-              data-action-index={0}
-              tabIndex={this.state.focusedIndex === 0 ? 0 : -1}
-              aria-label="Fetch from remote"
-              aria-disabled={!fetchEnabled}
-              onFocus={this.onButtonFocus}
-              onClick={this.onFetchClick}
-            >
-              <span className="action-icon-wrap">
-                <Octicon
-                  symbol={syncClockwise}
-                  className={isFetching ? 'spin icon-cyan' : undefined}
-                />
-              </span>
-              <span className="action-label">Fetch</span>
-            </button>
-          </TooltippedContent>
-
-          <TooltippedContent
-            tooltip={this.getPullTooltip(repoProps)}
+            tooltip={this.getSyncTooltip(repoProps)}
             direction={TooltipDirection.SOUTH}
             tagName="div"
             className="action-btn-wrapper"
@@ -393,63 +312,28 @@ export class ActionToolbar extends React.Component<
               type="button"
               className={classNames('toolbar-action-btn', {
                 'has-incoming': behindCount > 0,
-              })}
-              data-action-index={1}
-              tabIndex={this.state.focusedIndex === 1 ? 0 : -1}
-              aria-label={
-                behindCount > 0
-                  ? `Pull (${behindCount} commits behind)`
-                  : 'Pull from remote'
-              }
-              aria-disabled={!pullEnabled}
-              onFocus={this.onButtonFocus}
-              onClick={this.onPullClick}
-            >
-              <span className="action-icon-wrap">
-                <Octicon
-                  symbol={isPulling ? syncClockwise : octicons.arrowDown}
-                  className={isPulling ? 'spin icon-cyan' : 'icon-cyan'}
-                />
-              </span>
-              <span className="action-label">Pull</span>
-              {behindCount > 0 && (
-                <span className="action-badge badge-behind" aria-hidden={true}>
-                  {formatBadgeCount(behindCount)}
-                </span>
-              )}
-            </button>
-          </TooltippedContent>
-
-          <TooltippedContent
-            tooltip={this.getPushTooltip(repoProps)}
-            direction={TooltipDirection.SOUTH}
-            tagName="div"
-            className="action-btn-wrapper"
-          >
-            <button
-              type="button"
-              className={classNames('toolbar-action-btn', {
                 'has-outgoing': outgoingCount > 0 || isForcePushRecommended,
               })}
-              data-action-index={2}
-              tabIndex={this.state.focusedIndex === 2 ? 0 : -1}
-              aria-label={
-                outgoingCount > 0
-                  ? `Push (${outgoingCount} items ahead)`
-                  : 'Push to remote'
-              }
-              aria-disabled={!pushEnabled}
+              data-action-index={0}
+              tabIndex={0}
+              aria-label={`${label} (${behindCount} incoming, ${outgoingCount} outgoing)`}
+              aria-disabled={!syncEnabled}
               onFocus={this.onButtonFocus}
-              onClick={this.onPushClick}
+              onClick={this.onSyncClick}
               onContextMenu={this.onPushContextMenu}
             >
               <span className="action-icon-wrap">
-                <Octicon symbol={pushIcon} className={pushIconClass} />
+                <Octicon symbol={syncIcon} className={syncIconClass} />
               </span>
-              <span className="action-label">Push</span>
+              <span className="action-label">{label}</span>
+              {behindCount > 0 && (
+                <span className="action-badge badge-behind" aria-hidden={true}>
+                  ↓{formatBadgeCount(behindCount)}
+                </span>
+              )}
               {outgoingCount > 0 && (
                 <span className="action-badge badge-ahead" aria-hidden={true}>
-                  {formatBadgeCount(outgoingCount)}
+                  ↑{formatBadgeCount(outgoingCount)}
                 </span>
               )}
             </button>
