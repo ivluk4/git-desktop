@@ -52,8 +52,7 @@ import {
   Toolbar,
   ToolbarDropdown,
   DropdownState,
-  ActionToolbar,
-  IActionToolbarRepositoryProps,
+  PushPullButton,
   BranchDropdown,
   RevertProgress,
 } from './toolbar'
@@ -3044,70 +3043,81 @@ export class App extends React.Component<IAppProps, IAppState> {
     showContextualMenu(items)
   }
 
-  private renderActionToolbar() {
+  private renderPushPullToolbarButton() {
     const selection = this.state.selectedState
-    let repositoryProps: IActionToolbarRepositoryProps | null = null
-    let revertProgressElement: JSX.Element | null = null
+    if (!selection || selection.type !== SelectionType.Repository) {
+      return null
+    }
 
-    if (selection && selection.type === SelectionType.Repository) {
-      const state = selection.state
-      if (state.revertProgress) {
-        revertProgressElement = (
-          <RevertProgress
-            progress={state.revertProgress}
-            width={this.state.pushPullButtonWidth}
-            dispatcher={this.props.dispatcher}
-          />
-        )
-      }
-
-      let remoteName = state.remote ? state.remote.name : null
-      const { conflictState } = state.changesState
-      const rebaseInProgress =
-        conflictState !== null && conflictState.kind === 'rebase'
-      const { aheadBehind, branchesState } = state
-      const { pullWithRebase, tip } = branchesState
-
-      if (
-        tip.kind === TipState.Valid &&
-        tip.branch.upstreamRemoteName !== null
-      ) {
-        remoteName = tip.branch.upstreamRemoteName
-
-        if (tip.branch.upstreamWithoutRemote !== tip.branch.name) {
-          remoteName = tip.branch.upstream
-        }
-      }
-
-      const forcePushBranchState = getCurrentBranchForcePushState(
-        branchesState,
-        aheadBehind
+    const state = selection.state
+    const revertProgress = state.revertProgress
+    if (revertProgress) {
+      return (
+        <RevertProgress
+          progress={revertProgress}
+          width={this.state.pushPullButtonWidth}
+          dispatcher={this.props.dispatcher}
+        />
       )
+    }
 
-      repositoryProps = {
-        repository: selection.repository,
-        remoteName,
-        aheadBehind,
-        numTagsToPush: state.tagsToPush !== null ? state.tagsToPush.length : 0,
-        lastFetched: state.lastFetched,
-        networkActionInProgress: state.isPushPullFetchInProgress,
-        progress: state.pushPullFetchProgress,
-        tipState: tip.kind,
-        pullWithRebase,
-        rebaseInProgress,
-        forcePushBranchState,
-        askForConfirmationOnForcePush: this.state.askForConfirmationOnForcePush,
+    let remoteName = state.remote ? state.remote.name : null
+    const progress = state.pushPullFetchProgress
+
+    const { conflictState } = state.changesState
+
+    const rebaseInProgress =
+      conflictState !== null && conflictState.kind === 'rebase'
+
+    const { aheadBehind, branchesState } = state
+    const { pullWithRebase, tip } = branchesState
+
+    if (tip.kind === TipState.Valid && tip.branch.upstreamRemoteName !== null) {
+      remoteName = tip.branch.upstreamRemoteName
+
+      if (tip.branch.upstreamWithoutRemote !== tip.branch.name) {
+        remoteName = tip.branch.upstream
       }
     }
 
+    const currentFoldout = this.state.currentFoldout
+
+    const isDropdownOpen =
+      currentFoldout !== null && currentFoldout.type === FoldoutType.PushPull
+
+    const forcePushBranchState = getCurrentBranchForcePushState(
+      branchesState,
+      aheadBehind
+    )
+
+    /** The dropdown focus trap will stop focus event propagation we made need
+     * in some of our dialogs (noticed with Lists). Disabled this when dialogs
+     * are open */
+    const enableFocusTrap = this.state.currentPopup === null
+
     return (
-      <>
-        {revertProgressElement}
-        <ActionToolbar
-          dispatcher={this.props.dispatcher}
-          repositoryProps={repositoryProps}
-        />
-      </>
+      <PushPullButton
+        dispatcher={this.props.dispatcher}
+        repository={selection.repository}
+        aheadBehind={state.aheadBehind}
+        numTagsToPush={state.tagsToPush !== null ? state.tagsToPush.length : 0}
+        remoteName={remoteName}
+        lastFetched={state.lastFetched}
+        networkActionInProgress={state.isPushPullFetchInProgress}
+        progress={progress}
+        tipState={tip.kind}
+        pullWithRebase={pullWithRebase}
+        rebaseInProgress={rebaseInProgress}
+        forcePushBranchState={forcePushBranchState}
+        shouldNudge={
+          this.state.currentOnboardingTutorialStep === TutorialStep.PushBranch
+        }
+        isDropdownOpen={isDropdownOpen}
+        askForConfirmationOnForcePush={this.state.askForConfirmationOnForcePush}
+        onDropdownStateChanged={this.onPushPullDropdownStateChanged}
+        enableFocusTrap={enableFocusTrap}
+        pushPullButtonWidth={this.state.pushPullButtonWidth}
+      />
     )
   }
 
@@ -3168,6 +3178,14 @@ export class App extends React.Component<IAppProps, IAppState> {
     branch: Branch
   ) => {
     this.props.dispatcher.openCreatePullRequestInBrowser(repository, branch)
+  }
+
+  private onPushPullDropdownStateChanged = (newState: DropdownState) => {
+    if (newState === 'open') {
+      this.props.dispatcher.showFoldout({ type: FoldoutType.PushPull })
+    } else {
+      this.props.dispatcher.closeFoldout(FoldoutType.PushPull)
+    }
   }
 
   private onBranchDropdownStateChanged = (newState: DropdownState) => {
@@ -3313,7 +3331,7 @@ export class App extends React.Component<IAppProps, IAppState> {
           {this.renderRepositoryToolbarButton()}
         </div>
         {this.renderBranchToolbarButton()}
-        {!this.state.showWelcomeFlow && this.renderActionToolbar()}
+        {!this.state.showWelcomeFlow && this.renderPushPullToolbarButton()}
         {isNativeLinux && (
           <div className="toolbar-drag-spacer" data-tauri-drag-region={true} />
         )}

@@ -720,11 +720,6 @@ export class Dispatcher {
     return this.appStore._push(repository, options)
   }
 
-  /** Fetch, pull if behind, then push. */
-  public sync(repository: Repository): Promise<void> {
-    return this.appStore._sync(repository)
-  }
-
   /** Pull the current branch. */
   public pull(repository: Repository): Promise<void> {
     return this.appStore._pull(repository)

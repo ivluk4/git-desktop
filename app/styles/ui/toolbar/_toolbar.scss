@@ -100,6 +100,121 @@
     }
   }
 
+  // Match PushPullButton & RevertProgress to the same rounded-pill aesthetic
+  // as the Repository and Branch dropdowns.
+  & > .resizable-component {
+    height: 34px;
+    justify-content: center;
+  }
+
+  .toolbar-button.push-pull-button,
+  .toolbar-button.revert-progress {
+    height: 34px;
+    max-height: 34px;
+
+    & > button {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(128, 128, 128, 0.22);
+      background-color: rgba(128, 128, 128, 0.08);
+      transition: background-color 0.14s ease, border-color 0.14s ease,
+        color 0.14s ease;
+
+      &:focus {
+        outline-offset: -2px;
+
+        &:not(:focus-visible) {
+          background-color: rgba(128, 128, 128, 0.08);
+        }
+      }
+
+      &:not(:disabled):hover {
+        background-color: rgba(128, 128, 128, 0.16);
+        border-color: rgba(128, 128, 128, 0.36);
+      }
+
+      .icon {
+        margin-right: 8px;
+        opacity: 0.88;
+      }
+
+      .text {
+        margin-right: 6px;
+      }
+
+      .title {
+        font-size: 12px;
+        font-weight: var(--font-weight-semibold);
+        line-height: 1.15;
+      }
+
+      .description {
+        font-size: 10px;
+        line-height: 1.15;
+        opacity: 0.78;
+      }
+
+      .progress {
+        border-radius: 5px;
+      }
+    }
+  }
+
+  .toolbar-dropdown.multi-option-style {
+    height: 34px;
+
+    & > .toolbar-button.push-pull-button > button {
+      border-radius: 6px 0 0 6px;
+
+      .progress {
+        border-radius: 5px 0 0 5px;
+      }
+    }
+
+    & > .toolbar-button.toolbar-dropdown-arrow-button {
+      height: 34px;
+      max-height: 34px;
+      width: 32px;
+
+      & > button {
+        height: 34px;
+        padding: 0;
+        justify-content: center;
+        border-radius: 0 6px 6px 0;
+        border: 1px solid rgba(128, 128, 128, 0.22);
+        border-left: none;
+        background-color: rgba(128, 128, 128, 0.08);
+        transition: background-color 0.14s ease, border-color 0.14s ease,
+          color 0.14s ease;
+
+        &:focus {
+          outline-offset: -2px;
+
+          &:not(:focus-visible) {
+            background-color: rgba(128, 128, 128, 0.08);
+          }
+        }
+
+        &:not(:disabled):hover {
+          background-color: rgba(128, 128, 128, 0.16);
+          border-color: rgba(128, 128, 128, 0.36);
+        }
+
+        .dropdownArrow {
+          opacity: 0.75;
+        }
+      }
+    }
+
+    &.open > .toolbar-button.toolbar-dropdown-arrow-button > button {
+      background-color: var(--toolbar-button-active-background-color);
+      border-color: var(--toolbar-button-active-border-color);
+      border-left: none;
+      color: var(--toolbar-button-active-color);
+    }
+  }
+
   .toolbar-button {
     &.resizable {
       // Fill the available height of the parent
@@ -146,6 +261,7 @@
 
 .ahead-behind {
   display: flex;
+  flex-shrink: 0;
 
   background: var(--toolbar-badge-background-color);
 
@@ -157,6 +273,11 @@
 
   @include win32 {
     height: 14px;
+  }
+
+  @include linux {
+    height: 16px;
+    align-items: center;
   }
 
   border-radius: 8px;

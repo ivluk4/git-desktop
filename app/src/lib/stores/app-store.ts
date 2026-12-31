@@ -2291,7 +2291,10 @@ export class AppStore extends TypedBaseStore<IAppState> {
     this.diffFontSize = getNumber(diffFontSizeKey, diffFontSizeDefault)
     this.previewFontFamily =
       localStorage.getItem(previewFontFamilyKey) ?? previewFontFamilyDefault
-    this.previewFontSize = getNumber(previewFontSizeKey, previewFontSizeDefault)
+    this.previewFontSize = getNumber(
+      previewFontSizeKey,
+      previewFontSizeDefault
+    )
     const savedSnowMode = localStorage.getItem(seasonalSnowModeKey)
     this.seasonalSnowMode =
       savedSnowMode === 'auto' ||
@@ -4638,25 +4641,42 @@ export class AppStore extends TypedBaseStore<IAppState> {
         )
       }
 
+      let pushSucceeded = false
       const gitStore = this.gitStoreCache.get(repository)
       await gitStore.performFailableOperation(
         async () => {
-          await pushRepo(
-            repository,
-            safeRemote,
-            branch.name,
-            branch.upstreamWithoutRemote,
-            gitStore.tagsToPush,
-            options,
-            progress => {
-              this.updatePushPullFetchProgress(repository, {
-                ...progress,
-                title: pushTitle,
-                value: pushWeight * progress.value,
-              })
+          try {
+            await pushRepo(
+              repository,
+              safeRemote,
+              branch.name,
+              branch.upstreamWithoutRemote,
+              gitStore.tagsToPush,
+              options,
+              progress => {
+                this.updatePushPullFetchProgress(repository, {
+                  ...progress,
+                  title: pushTitle,
+                  value: pushWeight * progress.value,
+                })
+              }
+            )
+            pushSucceeded = true
+            gitStore.clearTagsToPush()
+          } catch (e) {
+            if (
+              !(e instanceof GitError) ||
+              e.result.gitError !== DugiteError.PushNotFastForward
+            ) {
+              throw e
             }
-          )
-          gitStore.clearTagsToPush()
+
+            // Remote has newer commits: fetch now (without auto-pulling or
+            // auto-pushing) so the toolbar button flips straight to Pull.
+            log.info(
+              `[performPush] Push rejected (non-fast-forward) on ${branch.name}; fetching ${safeRemote.name}`
+            )
+          }
 
           await gitStore.fetchRemotes([safeRemote], false, fetchProgress => {
             this.updatePushPullFetchProgress(repository, {
@@ -4698,14 +4718,16 @@ export class AppStore extends TypedBaseStore<IAppState> {
 
       this.updateMenuLabelsForSelectedRepository()
 
-      // Note that we're using `getAccountForRepository` here instead
-      // of the `account` instance we've got and that's because recordPush
-      // needs to be able to differentiate between a GHES account and a
-      // generic account and it can't do that only based on the endpoint.
-      this.statsStore.recordPush(
-        getAccountForRepository(this.accounts, repository),
-        options
-      )
+      if (pushSucceeded) {
+        // Note that we're using `getAccountForRepository` here instead
+        // of the `account` instance we've got and that's because recordPush
+        // needs to be able to differentiate between a GHES account and a
+        // generic account and it can't do that only based on the endpoint.
+        this.statsStore.recordPush(
+          getAccountForRepository(this.accounts, repository),
+          options
+        )
+      }
     })
   }
 
@@ -4757,40 +4779,6 @@ export class AppStore extends TypedBaseStore<IAppState> {
       }))
       this.emitUpdate()
     }
-  }
-
-  /**
-   * Sync the current branch: always fetch and pull first (if the remote has
-   * new commits), then push any local commits. Stops if the pull fails or
-   * leaves conflicts.
-   */
-  public async _sync(repository: Repository): Promise<void> {
-    await this.withRefreshedGitHubRepository(repository, async repository => {
-      const hasRemote = this.repositoryStateCache.get(repository).remote
-      if (hasRemote !== null) {
-        await this.performFetch(repository, FetchType.UserInitiatedTask)
-      }
-
-      let state = this.repositoryStateCache.get(repository)
-      if (state.aheadBehind !== null && state.aheadBehind.behind > 0) {
-        await this.performPull(repository)
-        state = this.repositoryStateCache.get(repository)
-        if (
-          state.changesState.conflictState !== null ||
-          (state.aheadBehind !== null && state.aheadBehind.behind > 0)
-        ) {
-          return
-        }
-      }
-
-      if (
-        state.aheadBehind === null ||
-        state.aheadBehind.ahead > 0 ||
-        (this.gitStoreCache.get(repository).tagsToPush?.length ?? 0) > 0
-      ) {
-        await this.performPush(repository)
-      }
-    })
   }
 
   public async _pull(repository: Repository): Promise<void> {
